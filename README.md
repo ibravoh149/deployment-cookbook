@@ -33,6 +33,13 @@ Monthly cost: the domain (about $10 a year). Everything else stays inside free a
 | 5 | [backups/](backups/) | Nightly database copies, the off-site copy to R2, restoring | ~20 min |
 | 6 | [github-actions/](github-actions/) | Automatic deploys when a change is merged | ~20 min |
 
+**For an app with a phone side:**
+
+| Step | Folder | What it covers | Time |
+|---|---|---|---|
+| 7 | [expo-eas/](expo-eas/) | iPhone and Android builds in Expo's cloud, an Apple API key, adding a capability, over-the-air updates | ~1 h |
+| 8 | [apple/](apple/) | Sign in with Apple (App ID, key, the key on the server, testing) and what the App Store asks for | ~45 min |
+
 Each folder's README stands on its own, but later steps assume the earlier ones.
 
 ## Conventions
@@ -45,7 +52,7 @@ Each folder's README stands on its own, but later steps assume the earlier ones.
 
 ## Platforms
 
-Only Oracle Cloud and Cloudflare so far. Other platforms get their own folder when they're done for real.
+Servers: Oracle Cloud and Cloudflare so far. Phones: Expo EAS and Apple (Google Play once it's done for real). Other platforms get their own folder when they're done for real.
 
 ## Licence
 
