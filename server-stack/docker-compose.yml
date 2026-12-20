@@ -1,5 +1,15 @@
 # App + Postgres + Caddy (https) + nightly backups, copied off-site to Cloudflare R2.
 # On the server: `cp .env.example .env`, fill it in, then `docker compose up -d --build`. See README.md.
+
+# Every container logs to the server's journal, which deletes entries after 14 days once the server is set up for
+# it (../logs/). `docker compose logs` still works.
+x-logging: &logging
+  driver: journald
+  options:
+    tag: "app-{{.Name}}"
+    # No second copy beside it: Docker otherwise keeps a cache per container, trimmed by size only.
+    cache-disabled: "true"
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -15,6 +25,7 @@ services:
       timeout: 3s
       retries: 30
     restart: unless-stopped
+    logging: *logging
 
   # Your app. Change the build path, port and settings to match it.
   app:
@@ -28,6 +39,7 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
 
   caddy:
     image: caddy:2-alpine
@@ -43,6 +55,7 @@ services:
     depends_on:
       - app
     restart: unless-stopped
+    logging: *logging
 
   # A copy of the database every night in ./backups; copies older than 14 days are removed. See ../backups/.
   backup:
@@ -70,6 +83,7 @@ services:
       postgres:
         condition: service_healthy
     restart: unless-stopped
+    logging: *logging
 
   # Copies each backup to Cloudflare R2 (or any S3-compatible storage) every hour. Off until R2_* is set in .env.
   # It never deletes: a lifecycle rule on the bucket removes old copies. See ../r2/ and ../backups/.
@@ -97,6 +111,7 @@ services:
           sleep 3600
         done
     restart: unless-stopped
+    logging: *logging
 
 volumes:
   pgdata:

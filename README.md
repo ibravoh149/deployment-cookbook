@@ -32,13 +32,14 @@ Monthly cost: the domain (about $10 a year). Everything else stays inside free a
 | 4 | [r2/](r2/) | Cloudflare R2: a bucket, auto-deleting old files, a key for one bucket | ~15 min |
 | 5 | [backups/](backups/) | Nightly database copies, the off-site copy to R2, restoring | ~20 min |
 | 6 | [github-actions/](github-actions/) | Automatic deploys when a change is merged | ~20 min |
+| 7 | [logs/](logs/) | Container logs in the server's journal, deleted after 14 days (for a privacy policy) | ~10 min |
 
 **For an app with a phone side:**
 
 | Step | Folder | What it covers | Time |
 |---|---|---|---|
-| 7 | [expo-eas/](expo-eas/) | iPhone and Android builds in Expo's cloud, an Apple API key, adding a capability, over-the-air updates | ~1 h |
-| 8 | [apple/](apple/) | Sign in with Apple (App ID, key, the key on the server, testing) and what the App Store asks for | ~45 min |
+| 8 | [expo-eas/](expo-eas/) | iPhone and Android builds in Expo's cloud, an Apple API key, adding a capability, over-the-air updates | ~1 h |
+| 9 | [apple/](apple/) | Sign in with Apple (App ID, key, the key on the server, testing) and what the App Store asks for | ~45 min |
 
 Each folder's README stands on its own, but later steps assume the earlier ones.
 

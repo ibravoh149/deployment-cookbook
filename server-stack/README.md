@@ -10,6 +10,8 @@ Five containers, all defined in [docker-compose.yml](docker-compose.yml):
 | `backup` | A copy of the database every night ([../backups/](../backups/)). |
 | `offsite` | Copies each backup to Cloudflare R2 every hour ([../backups/](../backups/), [../r2/](../r2/)). |
 
+Every container logs to the server's journal; see [../logs/](../logs/) for deleting logs after 14 days.
+
 The example assumes an app that listens on port 3000, reads `DATABASE_URL`, and answers `GET /health`. Change the
 `app` service to match yours.
 
