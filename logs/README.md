@@ -62,10 +62,10 @@ Restarting the journal doesn't touch the containers: nothing goes down.
 - **`ForwardToSyslog=no`:** stops the copy into `/var/log/syslog`.
 - This applies to everything in the server's journal, not just your app.
 
-> **Snag (seen for real): name the file `zz-…`.** The first try used `peekry.conf`, and the check printed
+> **Snag (seen for real): name the file `zz-…`.** The first try used `app.conf`, and the check printed
 > `ForwardToSyslog=yes` from another file. Ubuntu ships `/usr/lib/systemd/journald.conf.d/syslog.conf` with
 > `ForwardToSyslog=yes`; drop-in files are read in name order and the last one wins, so `syslog.conf` beat
-> `peekry.conf`. A name starting with `zz-` sorts after it. If the check's last file isn't yours, rename it:
+> `app.conf`. A name starting with `zz-` sorts after it. If the check's last file isn't yours, rename it:
 > `sudo mv /etc/systemd/journald.conf.d/<old>.conf /etc/systemd/journald.conf.d/zz-app.conf`, restart the journal,
 > check again.
 
