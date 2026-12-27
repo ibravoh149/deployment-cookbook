@@ -133,6 +133,7 @@ productbuild --synthesize --package component.pkg Distribution.xml
 # edit: <title>, <allowed-os-versions><os-version min="<12.0>"/></allowed-os-versions>,
 # hostArchitectures="arm64,x86_64" on <options>, and for a per-user install (into the user's home, no admin
 # password): <domains enable_currentUserHome="true" enable_localSystem="false" enable_anywhere="false"/>
+# (then pkgbuild's --install-location is inside the user's home: /.tool installs to ~/.tool)
 productbuild --distribution Distribution.xml --package-path . --sign "$INST" --timestamp <Tool>-<version>.pkg
 ```
 
@@ -177,9 +178,18 @@ and Issuer ID, in GitHub secrets. The job imports the `.p12` into a temporary ke
 deletes the keychain at the end.
 
 > **Snag: codesign hangs in CI.** It's waiting for the "may codesign use your key?" dialog, which nobody can click.
-> After importing the `.p12`, allow the tools and put the keychain in the search list:
+> The whole keychain setup, in order:
 >
 > ```bash
+> security create-keychain -p "<keychain-password>" <ci>.keychain
+> security unlock-keychain -p "<keychain-password>" <ci>.keychain
+> security set-keychain-settings -t 3600 <ci>.keychain     # doesn't lock again in the middle of the run
+> security import developer-id.p12 -k <ci>.keychain -P "<p12-password>" -T /usr/bin/codesign -T /usr/bin/productbuild
 > security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "<keychain-password>" <ci>.keychain
 > security list-keychains -d user -s <ci>.keychain login.keychain
 > ```
+>
+> The last two lines are the ones that stop the hang.
+
+In CI, notarytool takes the key directly instead of a saved profile:
+`xcrun notarytool submit <Tool>-<version>.pkg --key <AuthKey>.p8 --key-id <key-id> --issuer <issuer-id> --wait`.
