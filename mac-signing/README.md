@@ -162,6 +162,9 @@ security unlock-keychain signing.keychain        # asks for its password
 trap 'security lock-keychain signing.keychain' EXIT
 ```
 
+While it's unlocked, any program running as you can still sign silently (the `-T` lines), the same as Always
+Allow, but only for the length of the build.
+
 Then delete the two certificates from the login keychain, so only the signing keychain holds the keys.
 
 > **Snag: notarisation refuses a program you didn't build.** Node.js, for example, comes signed by its own team
