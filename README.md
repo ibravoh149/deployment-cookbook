@@ -41,6 +41,13 @@ Monthly cost: the domain (about $10 a year). Everything else stays inside free a
 | 8 | [expo-eas/](expo-eas/) | iPhone and Android builds in Expo's cloud, an Apple API key, adding a capability, over-the-air updates | ~1 h |
 | 9 | [apple/](apple/) | Sign in with Apple (App ID, key, the key on the server, testing) and what the App Store asks for | ~45 min |
 
+**For a command-line tool or a Mac program you hand out:**
+
+| Step | Folder | What it covers | Time |
+|---|---|---|---|
+| 10 | [npm/](npm/) | Publishing to npm from GitHub Actions with trusted publishing (no token), locking it down, checking a release | ~30 min |
+| 11 | [mac-signing/](mac-signing/) | Developer ID certificates, a backup, a notarising key, signing and notarising an installer | ~1 h, plus Apple's first notarisation |
+
 Each folder's README stands on its own, but later steps assume the earlier ones.
 
 ## Conventions
@@ -53,7 +60,7 @@ Each folder's README stands on its own, but later steps assume the earlier ones.
 
 ## Platforms
 
-Servers: Oracle Cloud and Cloudflare so far. Phones: Expo EAS and Apple (Google Play once it's done for real). Other platforms get their own folder when they're done for real.
+Servers: Oracle Cloud and Cloudflare so far. Phones: Expo EAS and Apple (Google Play once it's done for real). Tools: npm, and Mac signing (Windows signing once it's done for real). Other platforms get their own folder when they're done for real.
 
 ## Licence
 
