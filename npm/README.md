@@ -64,15 +64,17 @@ jobs:
     outputs:
       sha256: ${{ steps.pack.outputs.sha256 }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
+      # Pinned to commits here too: this job builds the file that gets published. The SHA-256 check later only
+      # proves the publish job got what this job made, not that a moved tag didn't change what this job made.
+      - uses: actions/checkout@<full-commit-sha> # v4.x
+      - uses: actions/setup-node@<full-commit-sha> # v4.x
+        with: { node-version: <24.x.y> }
       - run: npm ci && npm run build
       - id: pack
         run: |
           npm pack
           echo "sha256=$(sha256sum <package>-*.tgz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@<full-commit-sha> # v4.x
         with: { name: pkg, path: "<package>-*.tgz" }
 
   publish:
@@ -83,10 +85,11 @@ jobs:
     steps:
       # Pinned to a commit in this job: a moved tag can't change what runs where publishing is allowed.
       - uses: actions/setup-node@<full-commit-sha> # v4.x
-        with: { node-version: 24 }
+        with: { node-version: <24.x.y> }   # an exact version whose npm is new enough (see the snag below)
       - uses: actions/download-artifact@<full-commit-sha> # v4.x
         with: { name: pkg }
       - run: |
+          npm -v   # trusted publishing needs 11.5.1 or newer
           echo "${{ needs.pack.outputs.sha256 }}  $(ls <package>-*.tgz)" | sha256sum -c -
           v="${GITHUB_REF_NAME#v}"
           # A rerun: the version is already on npm, so stop here (in this same block, before publish).
@@ -103,12 +106,17 @@ jobs:
 > first job and download it in the second (the SHA-256 check above still guards it).
 
 > **Snag: npm too old.** Trusted publishing needs npm 11.5.1 or newer. A current Node 24 has it, but early 24.x
-> releases came with an older npm. The rule: check `npm -v` in the publish job, and if it's older, add
-> `npm install -g npm@latest` first.
+> releases came with an older npm. Pin an exact Node version whose npm is new enough (nodejs.org lists the npm each
+> one ships with), and the publish fails clearly if it isn't. Don't fix it with `npm install -g npm@latest` in the
+> publish job: that installs whatever the registry serves today, in the one job that can publish. If you must
+> upgrade there, name an exact version (`npm@<11.x.y>`).
 
 > **Snag: a rerun publishes twice.** npm refuses a version that's already there, so a rerun fails. That's what the
 > check before `npm publish` is for. It has to be in the same `run` block: an `exit 0` in a separate step only ends
 > that step, and the next one still runs.
+
+> **Optional: a person approves each publish.** Put the publish job in a GitHub environment
+> (`environment: release`) with required reviewers, and name that environment in the trusted publisher (step 3).
 
 ## 5. Lock it down (browser)
 

@@ -74,14 +74,13 @@ Keep a copy off the Mac too (your password manager can hold a file).
 ## 4. A key for notarising (browser, then Mac)
 
 appstoreconnect.apple.com → **Users and Access** → **Integrations** → **App Store Connect API** → **Team Keys** →
-**+**.
+**+**: a name like "notarise"; **Developer** access is enough.
 
 > **Snag: no "+" or no Team Keys.** The very first time, only the **Account Holder** can turn the API on
 > (Integrations → **Request Access**, then accept the terms). After that, only an Admin or the Account Holder can
 > make Team Keys.
 
-Then: A name like "notarise"; **Developer** access is enough. **Download** the `.p8` (only once), and note the **Key
-ID** and the **Issuer ID** (top of the page).
+**Download** the `.p8` (only once), and note the **Key ID** and the **Issuer ID** (top of the page).
 
 ```bash
 mv ~/Downloads/AuthKey_<key-id>.p8 ~/.private/ && chmod 600 ~/.private/AuthKey_<key-id>.p8
@@ -91,6 +90,12 @@ xcrun notarytool store-credentials <profile-name> \
 
 It says **Credentials saved to Keychain**. From now on, scripts name only `<profile-name>`; the key stays out of
 them.
+
+Then tidy up: move the `.p8` into your password manager and delete it from the Mac (you only need it again on a new
+Mac or for CI), and delete the `.certSigningRequest` and `.cer` files from step 1 and 2.
+
+> **If the key leaks**, revoke it on the same page at once: a Developer key can also upload builds and manage
+> TestFlight, not just notarise.
 
 ## 5. Sign, build, notarise, staple (Mac)
 
@@ -140,8 +145,24 @@ productbuild --distribution Distribution.xml --package-path . --sign "$INST" --t
 Sign by the certificate's **SHA-1** (what `find-identity` prints first), not its name: after a renewal the old and
 the new certificate have the same name, and codesign refuses to choose.
 
-The first time it signs, macOS asks whether codesign may use your key: enter your Mac password and click
-**Always Allow** (otherwise it asks for every file).
+The first time it signs, macOS asks whether codesign may use your key. Click **Allow** (it asks again for each
+file and each build). **Always Allow** stops the questions, but then any program running as you can use codesign to
+sign with your Developer ID without asking, so malware could sign itself as you.
+
+The safer setup for frequent builds: a separate signing keychain with its own password, unlocked only while you
+build.
+
+```bash
+security create-keychain -p "<signing-password>" signing.keychain     # once
+security import ~/.private/developer-id.p12 -k signing.keychain -T /usr/bin/codesign -T /usr/bin/productbuild
+security list-keychains -d user -s signing.keychain login.keychain   # once, so codesign finds it
+
+# in the build script:
+security unlock-keychain signing.keychain        # asks for its password
+trap 'security lock-keychain signing.keychain' EXIT
+```
+
+Then delete the two certificates from the login keychain, so only the signing keychain holds the keys.
 
 > **Snag: notarisation refuses a program you didn't build.** Node.js, for example, comes signed by its own team
 > with a debugging entitlement (`get-task-allow`) that notarisation rejects. Re-sign it yourself with only the
@@ -190,6 +211,10 @@ deletes the keychain at the end.
 > ```
 >
 > The last two lines are the ones that stop the hang.
+
+In CI: make the keychain password random for each run (`openssl rand -base64 24`), delete the decoded `.p12` and
+`.p8` files right after import, and let signing run only on release tags or in a protected environment, never on
+pull requests from forks.
 
 In CI, notarytool takes the key directly instead of a saved profile:
 `xcrun notarytool submit <Tool>-<version>.pkg --key <AuthKey>.p8 --key-id <key-id> --issuer <issuer-id> --wait`.
