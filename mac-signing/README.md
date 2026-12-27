@@ -153,7 +153,7 @@ The safer setup for frequent builds: a separate signing keychain with its own pa
 build.
 
 ```bash
-security create-keychain -p "<signing-password>" signing.keychain     # once
+security create-keychain signing.keychain     # once; it asks for a password (not in your shell history)
 security import ~/.private/developer-id.p12 -k signing.keychain -T /usr/bin/codesign -T /usr/bin/productbuild
 security list-keychains -d user -s signing.keychain login.keychain   # once, so codesign finds it
 
@@ -218,3 +218,5 @@ pull requests from forks.
 
 In CI, notarytool takes the key directly instead of a saved profile:
 `xcrun notarytool submit <Tool>-<version>.pkg --key <AuthKey>.p8 --key-id <key-id> --issuer <issuer-id> --wait`.
+The status check from step 5 applies there too ("Invalid" can exit 0). And delete the keychain in a step that always
+runs, even after a failure (`if: always()`): `security delete-keychain <ci>.keychain`.
