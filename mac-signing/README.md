@@ -25,7 +25,8 @@ Authority…**
 
 Do it **again** for the second certificate (`developer-id-installer.certSigningRequest`).
 
-> **Snag: Apple refuses the file.** A request can be used for one certificate only. Make a new one for the second.
+> **Snag: reusing a request.** Use a fresh request for each certificate. It costs nothing, and each certificate
+> then has its own private key.
 
 ## 2. Make the certificates (browser)
 
@@ -73,7 +74,13 @@ Keep a copy off the Mac too (your password manager can hold a file).
 ## 4. A key for notarising (browser, then Mac)
 
 appstoreconnect.apple.com → **Users and Access** → **Integrations** → **App Store Connect API** → **Team Keys** →
-**+**. A name like "notarise"; **Developer** access is enough. **Download** the `.p8` (only once), and note the **Key
+**+**.
+
+> **Snag: no "+" or no Team Keys.** The very first time, only the **Account Holder** can turn the API on
+> (Integrations → **Request Access**, then accept the terms). After that, only an Admin or the Account Holder can
+> make Team Keys.
+
+Then: A name like "notarise"; **Developer** access is enough. **Download** the `.p8` (only once), and note the **Key
 ID** and the **Issuer ID** (top of the page).
 
 ```bash
@@ -88,18 +95,45 @@ them.
 ## 5. Sign, build, notarise, staple (Mac)
 
 ```bash
+set -e
 APP="$(security find-identity -v -p codesigning | awk '/Developer ID Application/ {print $2; exit}')"
 INST="$(security find-identity -v -p basic | awk '/Developer ID Installer/ {print $2; exit}')"
+[ -n "$APP" ] && [ -n "$INST" ] || { echo "Developer ID certificate not found in the keychain"; exit 1; }
 
-# Every program inside (the main binary, helper programs, native .node / .dylib files): hardened runtime, timestamp.
+# Every program inside: hardened runtime, timestamp. Innermost first (native .node / .dylib files and helper
+# programs), the main binary last. One file at a time; don't use --deep.
+codesign --force --timestamp --options runtime --sign "$APP" <payload>/lib/<native>.node
 codesign --force --timestamp --options runtime --sign "$APP" <payload>/bin/<program>
 
 pkgbuild --root <payload> --identifier <com.you.tool> --version <version> --install-location <path> component.pkg
-productbuild --distribution Distribution.xml --package-path . unsigned.pkg
-productsign --sign "$INST" unsigned.pkg <Tool>-<version>.pkg
+productbuild --package component.pkg --sign "$INST" --timestamp <Tool>-<version>.pkg
 
-xcrun notarytool submit <Tool>-<version>.pkg --keychain-profile <profile-name> --wait
+# --wait can end with status "Invalid" and still exit 0: check the status yourself.
+xcrun notarytool submit <Tool>-<version>.pkg --keychain-profile <profile-name> --wait \
+  --output-format json > notary.json || true
+status="$(plutil -extract status raw notary.json 2>/dev/null || echo unknown)"
+if [ "$status" != Accepted ]; then
+  echo "notarisation: $status"
+  id="$(plutil -extract id raw notary.json 2>/dev/null || true)"
+  [ -z "$id" ] || xcrun notarytool log "$id" --keychain-profile <profile-name>
+  exit 1
+fi
 xcrun stapler staple <Tool>-<version>.pkg
+```
+
+That's the short route: `productbuild --package` makes a plain installer and signs it in one go.
+`productsign --sign "$INST" unsigned.pkg signed.pkg` is the other way to do the signing step, on a package built
+unsigned.
+
+**Your own installer screens** (a title, a minimum macOS, a per-user install) need a `Distribution.xml`. Have
+productbuild write one, edit it, then build with it:
+
+```bash
+productbuild --synthesize --package component.pkg Distribution.xml
+# edit: <title>, <allowed-os-versions><os-version min="<12.0>"/></allowed-os-versions>,
+# hostArchitectures="arm64,x86_64" on <options>, and for a per-user install (into the user's home, no admin
+# password): <domains enable_currentUserHome="true" enable_localSystem="false" enable_anywhere="false"/>
+productbuild --distribution Distribution.xml --package-path . --sign "$INST" --timestamp <Tool>-<version>.pkg
 ```
 
 Sign by the certificate's **SHA-1** (what `find-identity` prints first), not its name: after a renewal the old and
@@ -116,8 +150,8 @@ The first time it signs, macOS asks whether codesign may use your key: enter you
 > **Snag: a helper program you forgot.** Under the hardened runtime, an unsigned helper (a small executable some
 > native modules start) fails at run time, not at build time. Sign every Mach-O file: `file -b <f>` says `Mach-O`.
 
-> **Snag: "Invalid" from Apple.** `xcrun notarytool log <submission-id> --keychain-profile <profile-name>` says which
-> file and why.
+> **Snag: "Invalid" from Apple.** The script above prints `notarytool log`, which says which file and why. Run it
+> yourself with `xcrun notarytool log <submission-id> --keychain-profile <profile-name>`.
 
 > **Snag: the first notarisation takes ages.** A new Developer ID's first submission can take an hour or more
 > (ours: about 1.5 h). Later ones take minutes.
@@ -141,3 +175,11 @@ browser, and double-click. It should open the installer with no warning.
 A Mac runner (`macos-latest`) can do the same. Put the `.p12` (base64) and its password, and the `.p8` with its Key ID
 and Issuer ID, in GitHub secrets. The job imports the `.p12` into a temporary keychain, signs and notarises, and
 deletes the keychain at the end.
+
+> **Snag: codesign hangs in CI.** It's waiting for the "may codesign use your key?" dialog, which nobody can click.
+> After importing the `.p12`, allow the tools and put the keychain in the search list:
+>
+> ```bash
+> security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "<keychain-password>" <ci>.keychain
+> security list-keychains -d user -s <ci>.keychain login.keychain
+> ```

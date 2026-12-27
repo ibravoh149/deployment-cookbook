@@ -5,8 +5,7 @@ workflow with npm's **trusted publishing**: npm trusts that one workflow's GitHu
 to keep, leak or renew.
 
 **Why not a token:** a token that can publish without two-factor authentication is exactly what attackers steal
-from CI, and npm is restricting and revoking such tokens (from January 2027). Trusted publishing needs no secret
-at all.
+from CI, and npm keeps restricting such tokens. Trusted publishing needs no secret at all.
 
 ## 1. An account (browser)
 
@@ -47,7 +46,19 @@ npmjs.com → your package → **Settings** → **Trusted Publisher** → **GitH
 Two jobs. The one allowed to publish (`id-token: write`) runs no checkout, install or build: only npm, with a file
 it checks first. Any step in that job could get a publish token, so keep it to the minimum.
 
+`.github/workflows/release.yml`, the whole file:
+
 ```yaml
+name: release
+
+on:
+  push:
+    tags: ["v*"]               # a release tag, pushed after anything else the release needs is public
+
+permissions:
+  contents: read               # every job starts with read only; without this, jobs get the repo's default (maybe write)
+
+jobs:
   pack:
     runs-on: ubuntu-24.04
     outputs:
@@ -77,21 +88,27 @@ it checks first. Any step in that job could get a publish token, so keep it to t
         with: { name: pkg }
       - run: |
           echo "${{ needs.pack.outputs.sha256 }}  $(ls <package>-*.tgz)" | sha256sum -c -
+          v="${GITHUB_REF_NAME#v}"
+          # A rerun: the version is already on npm, so stop here (in this same block, before publish).
+          if [ "$(npm view "<package>@$v" version 2>/dev/null)" = "$v" ]; then echo "already published"; exit 0; fi
           npm publish ./<package>-*.tgz --access public
 ```
 
-Trigger it on a release tag (`on: push: tags: ["v*"]`), after anything else the release needs is public.
+> **Snag: a scoped package.** `npm pack` names `@scope/name` as `scope-name-<version>.tgz`, so write that
+> pattern instead of `<package>-*.tgz`.
 
 > **Snag: "Artifact storage quota has been hit".** Actions artifacts count against your account's storage, and a
 > busy repo fills it: the upload fails and nothing gets published. Either keep artifacts short-lived
 > (`retention-days: 1` on the upload) or pass the file another way, e.g. attach it to a public GitHub release in the
 > first job and download it in the second (the SHA-256 check above still guards it).
 
-> **Snag: npm too old.** Trusted publishing needs npm 11.5.1 or newer. Node 24's own npm is; on Node 20 or 22, add
-> `npm install -g npm@latest` first (or check `npm -v` and stop).
+> **Snag: npm too old.** Trusted publishing needs npm 11.5.1 or newer. A current Node 24 has it, but early 24.x
+> releases came with an older npm. The rule: check `npm -v` in the publish job, and if it's older, add
+> `npm install -g npm@latest` first.
 
-> **Snag: a rerun publishes twice.** npm refuses a version that's already there, so the job fails. Check first:
-> `[ "$(npm view <package>@<version> version)" = "<version>" ] && exit 0`.
+> **Snag: a rerun publishes twice.** npm refuses a version that's already there, so a rerun fails. That's what the
+> check before `npm publish` is for. It has to be in the same `run` block: an `exit 0` in a separate step only ends
+> that step, and the next one still runs.
 
 ## 5. Lock it down (browser)
 
