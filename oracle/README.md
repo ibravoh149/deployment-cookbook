@@ -118,6 +118,18 @@ firewall rules come back (saved with `netfilter-persistent`). Check with `docker
 
 ## Good to know
 
+- **When the Free Trial ends (after 30 days):** the account carries on as **Always Free**; a server within the
+  Always Free limits kept running untouched (seen). For anything beyond those limits, Oracle's Free Tier FAQ says
+  it is stopped and later deleted, and nothing is charged; read the FAQ before the trial ends if you built more
+  than the free allowance. The console offers an upgrade to **Pay As You Go**.
+- **Free Tier or Pay As You Go?** Pay As You Go keeps the Always Free allowance free, but anything beyond it is
+  billed to the card on the account, and a budget only emails you when it's crossed: it doesn't stop anything.
+  Staying on Free Tier means Oracle refuses paid resources, so a mistake can't cost money. If you ever upgrade, set
+  **quotas** (search the console for **Quota Policies**) so paid shapes can't be created by accident. Whether
+  upgrading also exempts the server from idle reclamation: check Oracle's Always Free documentation.
+- **Contracts:** the Cloud Services Agreement for your country and the data processing agreement it includes are
+  at oracle.com → Contracts → Cloud Services. If you host other people's personal data (GDPR), keep a copy of the
+  versions in force when you signed up, and ask a lawyer whether they cover a free account.
 - **Idle reclamation:** Oracle may reclaim Always Free instances that stay nearly idle for a long time. Check
   their current terms; off-site backups ([../backups/](../backups/)) are what you'd rebuild from.
 - **What's left free:** 2 more Ampere cores and 12 GB (a second server, or more for this one), and two small
